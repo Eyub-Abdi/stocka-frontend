@@ -1,0 +1,289 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import DashboardLayout from '../layouts/DashboardLayout'
+import Header from '../components/Header'
+import LocationMap from '../components/LocationMap'
+import { authAPI } from '../api/auth'
+
+const Profile = () => {
+  const [isEditing, setIsEditing] = useState(false)
+  
+  // Fetch wholesaler profile data
+  const { data: profile, isLoading, error } = useQuery({
+    queryKey: ['wholesalerProfile'],
+    queryFn: authAPI.getWholesalerProfile
+  })
+
+  const [location, setLocation] = useState({
+    latitude: profile?.latitude ? parseFloat(profile.latitude) : null,
+    longitude: profile?.longitude ? parseFloat(profile.longitude) : null
+  })
+
+  const handleLocationChange = (lat: number, lng: number) => {
+    setLocation({ latitude: lat, longitude: lng })
+  }
+
+  if (isLoading) {
+    return (
+      <DashboardLayout>
+        <div className="p-8 flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <div className="w-16 h-16 border-4 border-primary-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-secondary-600">Loading profile...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    )
+  }
+
+  if (error || !profile) {
+    return (
+      <DashboardLayout>
+        <div className="p-8 flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <svg className="w-16 h-16 text-red-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <p className="text-secondary-900 font-semibold mb-2">Failed to load profile</p>
+            <p className="text-secondary-600">Please try again later</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    )
+  }
+
+  // Helper functions (only called after profile is confirmed to exist)
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString)
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric'
+    }).format(date)
+  }
+
+  const getUserInitials = () => {
+    if (profile.user.first_name && profile.user.last_name) {
+      return `${profile.user.first_name[0]}${profile.user.last_name[0]}`.toUpperCase()
+    }
+    return profile.user.username.substring(0, 2).toUpperCase()
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="p-8">
+        <Header title="Profile" description="Manage your account and business information">
+          <button onClick={() => setIsEditing(!isEditing)} className="btn-primary focus:outline-none">
+            {isEditing ? (
+              <>
+                <svg className="w-5 h-5 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                Save Changes
+              </>
+            ) : (
+              <>
+                <svg className="w-5 h-5 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                Edit Profile
+              </>
+            )}
+          </button>
+        </Header>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Profile Card */}
+          <div className="lg:col-span-1">
+            <div className="card">
+              <div className="flex flex-col items-center">
+                {/* Avatar */}
+                <div className="w-32 h-32 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center shadow-lg mb-4">
+                  <span className="text-white font-bold text-4xl">{getUserInitials()}</span>
+                </div>
+
+                {/* Name & Username */}
+                <h2 className="text-2xl font-bold text-secondary-900 mb-1">
+                  {profile.user.first_name} {profile.user.last_name}
+                </h2>
+                <p className="text-secondary-600 mb-2">@{profile.user.username}</p>
+
+                {/* Badges */}
+                <div className="flex flex-wrap gap-2 mb-4">
+                  <span className="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-xs font-semibold">{profile.user.user_type}</span>
+                  {profile.user.is_verified && (
+                    <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-semibold flex items-center gap-1">
+                      <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      Verified
+                    </span>
+                  )}
+                </div>
+
+                {/* Stats */}
+                <div className="w-full grid grid-cols-2 gap-4 pt-4 border-t border-secondary-200">
+                  <div className="text-center">
+                    <p className="text-2xl font-bold text-primary-600">{profile.total_orders}</p>
+                    <p className="text-xs text-secondary-600">Total Orders</p>
+                  </div>
+                  <div className="text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      <svg className="w-5 h-5 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                      <p className="text-2xl font-bold text-secondary-900">{profile.rating}</p>
+                    </div>
+                    <p className="text-xs text-secondary-600">Rating</p>
+                  </div>
+                </div>
+
+                {/* Member Since */}
+                <div className="w-full pt-4 mt-4 border-t border-secondary-200 text-center">
+                  <p className="text-xs text-secondary-500">Member since</p>
+                  <p className="text-sm font-semibold text-secondary-700">{formatDate(profile.user.created_at)}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Details Cards */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Personal Information */}
+            <div className="card">
+              <h3 className="text-lg font-semibold text-secondary-900 mb-4 flex items-center gap-2">
+                <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                Personal Information
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs text-secondary-500 font-medium">First Name</label>
+                  {isEditing ? <input type="text" defaultValue={profile.user.first_name} className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.user.first_name}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs text-secondary-500 font-medium">Last Name</label>
+                  {isEditing ? <input type="text" defaultValue={profile.user.last_name} className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.user.last_name}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs text-secondary-500 font-medium">Email Address</label>
+                  {isEditing ? <input type="email" defaultValue={profile.user.email} className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.user.email}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs text-secondary-500 font-medium">Phone Number</label>
+                  {isEditing ? <input type="tel" defaultValue={profile.user.phone_number} className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.user.phone_number}</p>}
+                </div>
+              </div>
+            </div>
+
+            {/* Business Information */}
+            <div className="card">
+              <h3 className="text-lg font-semibold text-secondary-900 mb-4 flex items-center gap-2">
+                <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                </svg>
+                Business Information
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs text-secondary-500 font-medium">Business Name</label>
+                  {isEditing ? <input type="text" defaultValue={profile.business_name} placeholder="Enter business name" className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.business_name || 'Not provided'}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs text-secondary-500 font-medium">Business Location</label>
+                  {isEditing ? <input type="text" defaultValue={profile.business_location} placeholder="Enter location" className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.business_location || 'Not provided'}</p>}
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="text-xs text-secondary-500 font-medium">Business Address</label>
+                  {isEditing ? <input type="text" defaultValue={profile.business_address} placeholder="Enter full address" className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.business_address || 'Not provided'}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs text-secondary-500 font-medium">Business Registration</label>
+                  {isEditing ? <input type="text" defaultValue={profile.business_registration} placeholder="Registration number" className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.business_registration || 'Not provided'}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs text-secondary-500 font-medium">Tax ID</label>
+                  {isEditing ? <input type="text" defaultValue={profile.tax_id} placeholder="Tax identification" className="input mt-1" /> : <p className="text-sm font-semibold text-secondary-900 mt-1">{profile.tax_id || 'Not provided'}</p>}
+                </div>
+              </div>
+
+              {!profile.is_verified && (
+                <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg flex items-start gap-3">
+                  <svg className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <div>
+                    <p className="text-sm font-semibold text-yellow-800">Business Not Verified</p>
+                    <p className="text-xs text-yellow-700 mt-1">Complete your business information to get verified and access more features.</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Security Settings */}
+            <div className="card">
+              <h3 className="text-lg font-semibold text-secondary-900 mb-4 flex items-center gap-2">
+                <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                Security Settings
+              </h3>
+
+              <div className="space-y-3">
+                <button className="w-full flex items-center justify-between p-3 bg-secondary-50 hover:bg-secondary-100 rounded-lg transition-colors focus:outline-none">
+                  <div className="flex items-center gap-3">
+                    <svg className="w-5 h-5 text-secondary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                    </svg>
+                    <div className="text-left">
+                      <p className="text-sm font-semibold text-secondary-900">Change Password</p>
+                      <p className="text-xs text-secondary-600">Update your password regularly</p>
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+
+                <button className="w-full flex items-center justify-between p-3 bg-secondary-50 hover:bg-secondary-100 rounded-lg transition-colors focus:outline-none">
+                  <div className="flex items-center gap-3">
+                    <svg className="w-5 h-5 text-secondary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    <div className="text-left">
+                      <p className="text-sm font-semibold text-secondary-900">Two-Factor Authentication</p>
+                      <p className="text-xs text-secondary-600">Add an extra layer of security</p>
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Location Map */}
+            <LocationMap 
+              latitude={profile.latitude ? parseFloat(profile.latitude) : location.latitude} 
+              longitude={profile.longitude ? parseFloat(profile.longitude) : location.longitude} 
+              onLocationChange={handleLocationChange} 
+              isEditing={isEditing} 
+            />
+          </div>
+        </div>
+      </div>
+    </DashboardLayout>
+  )
+}
+
+export default Profile

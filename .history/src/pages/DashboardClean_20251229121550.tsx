@@ -1,0 +1,84 @@
+import { useAuth } from '../hooks/useAuth'
+import DashboardLayout from '../components/DashboardLayout'
+
+const Dashboard = () => {
+  const { user } = useAuth()
+
+  return (
+    <DashboardLayout>
+      <div className="p-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold text-secondary-900 mb-2">Welcome back, {user?.first_name || user?.username}!</h2>
+          <p className="text-secondary-600">Here&apos;s what&apos;s happening with your business today</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div className="card hover:shadow-lg transition-shadow">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-medium text-secondary-600">Today&apos;s Orders</h3>
+              <div className="w-12 h-12 bg-primary-50 rounded-xl flex items-center justify-center">
+                <svg className="w-6 h-6 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+              </div>
+            </div>
+            <p className="text-3xl font-bold text-secondary-900 mb-1">0</p>
+            <p className="text-sm text-secondary-500">No orders yet</p>
+          </div>
+
+          <div className="card hover:shadow-lg transition-shadow">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-medium text-secondary-600">Pending Orders</h3>
+              <div className="w-12 h-12 bg-orange-50 rounded-xl flex items-center justify-center">
+                <svg className="w-6 h-6 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+            </div>
+            <p className="text-3xl font-bold text-secondary-900 mb-1">0</p>
+            <p className="text-sm text-secondary-500">All caught up</p>
+          </div>
+
+          <div className="card hover:shadow-lg transition-shadow">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-medium text-secondary-600">Total Products</h3>
+              <div className="w-12 h-12 bg-primary-50 rounded-xl flex items-center justify-center">
+                <svg className="w-6 h-6 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+              </div>
+            </div>
+            <p className="text-3xl font-bold text-secondary-900 mb-1">0</p>
+            <p className="text-sm text-secondary-500">Start adding</p>
+          </div>
+
+          <div className="card hover:shadow-lg transition-shadow">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-medium text-secondary-600">Completed Orders</h3>
+              <div className="w-12 h-12 bg-green-50 rounded-xl flex items-center justify-center">
+                <svg className="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+            </div>
+            <p className="text-3xl font-bold text-secondary-900 mb-1">0</p>
+            <p className="text-sm text-secondary-500">This month</p>
+          </div>
+        </div>
+
+        <div className="card">
+          <h3 className="text-lg font-semibold text-secondary-900 mb-4">Recent Activity</h3>
+          <div className="text-center py-12">
+            <svg className="w-16 h-16 text-secondary-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <p className="text-secondary-600 mb-4">No recent activity</p>
+            <p className="text-sm text-secondary-500">Orders and updates will appear here</p>
+          </div>
+        </div>
+      </div>
+    </DashboardLayout>
+  )
+}
+
+export default Dashboard
