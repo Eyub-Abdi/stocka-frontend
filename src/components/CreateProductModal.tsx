@@ -1,11 +1,9 @@
-import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { productsAPI } from '../api/products'
 import toast from 'react-hot-toast'
-import { motion, AnimatePresence } from 'framer-motion'
 
 const productSchema = z.object({
   category_id: z.number().min(1, 'Category is required'),
@@ -23,12 +21,12 @@ const productSchema = z.object({
 
 type ProductFormData = z.infer<typeof productSchema>
 
-interface CreateProductModalProps {
-  isOpen: boolean
-  onClose: () => void
+interface CreateProductFormProps {
+  onCancel: () => void
+  onSuccess: () => void
 }
 
-const CreateProductModal = ({ isOpen, onClose }: CreateProductModalProps) => {
+const CreateProductForm = ({ onCancel, onSuccess }: CreateProductFormProps) => {
   const {
     register,
     handleSubmit,
@@ -45,12 +43,19 @@ const CreateProductModal = ({ isOpen, onClose }: CreateProductModalProps) => {
     }
   })
 
+  // Fetch units
+  const { data: unitsData, isLoading: unitsLoading } = useQuery({
+    queryKey: ['units'],
+    queryFn: productsAPI.getUnits,
+    staleTime: 5 * 60 * 1000 // Cache for 5 minutes
+  })
+
   const createProductMutation = useMutation({
     mutationFn: productsAPI.create,
     onSuccess: response => {
       toast.success(response.message || 'Product created successfully!')
       reset()
-      onClose()
+      onSuccess()
     },
     onError: (err: any) => {
       const errorMessage = err.response?.data?.message || err.message || 'Failed to create product'
@@ -62,30 +67,16 @@ const CreateProductModal = ({ isOpen, onClose }: CreateProductModalProps) => {
     createProductMutation.mutate(data)
   }
 
-  if (!isOpen) return null
-
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} className="absolute inset-0 bg-black/50 backdrop-blur-sm"></motion.div>
+    <div className="card">
+      {/* Header */}
+      <div className="border-b border-secondary-200 pb-4 mb-6">
+        <h2 className="text-2xl font-bold text-secondary-900">Create New Product</h2>
+        <p className="text-sm text-secondary-600 mt-1">Fill in the details to add a new product to your inventory</p>
+      </div>
 
-          {/* Modal */}
-          <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden">
-            {/* Header */}
-            <div className="px-6 py-4 border-b border-secondary-200 flex items-center justify-between bg-gradient-to-r from-primary-50 to-white">
-              <h2 className="text-2xl font-bold text-secondary-900">Create New Product</h2>
-              <button onClick={onClose} disabled={createProductMutation.isPending} className="p-2 text-secondary-400 hover:text-secondary-600 hover:bg-secondary-100 rounded-lg transition-colors focus:outline-none">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit(onSubmit)} className="overflow-y-auto max-h-[calc(90vh-140px)]">
-              <div className="px-6 py-6 space-y-6">
+      {/* Form */}
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
                 {/* Basic Information */}
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold text-secondary-900 flex items-center gap-2">
@@ -124,7 +115,30 @@ const CreateProductModal = ({ isOpen, onClose }: CreateProductModalProps) => {
                       <label htmlFor="unit" className="label">
                         Unit <span className="text-red-500">*</span>
                       </label>
-                      <input {...register('unit')} type="text" id="unit" placeholder="e.g., liters, kg, pieces" className="input" disabled={createProductMutation.isPending} />
+                      <div className="relative">
+                        <select {...register('unit')} id="unit" className="input appearance-none cursor-pointer pr-10" disabled={createProductMutation.isPending || unitsLoading}>
+                          <option value="" disabled>
+                            {unitsLoading ? 'Loading units...' : 'Select a unit'}
+                          </option>
+                          {unitsData?.results.map(unit => (
+                            <option key={unit.id} value={unit.code}>
+                              {unit.name} ({unit.code})
+                            </option>
+                          ))}
+                        </select>
+                        <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                          {unitsLoading ? (
+                            <svg className="w-5 h-5 text-secondary-400 animate-spin" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                          ) : (
+                            <svg className="w-5 h-5 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                          )}
+                        </div>
+                      </div>
                       {errors.unit && <p className="mt-1 text-sm text-red-600">{errors.unit.message}</p>}
                     </div>
                   </div>
@@ -205,31 +219,28 @@ const CreateProductModal = ({ isOpen, onClose }: CreateProductModalProps) => {
                 </div>
               </div>
 
-              {/* Footer */}
-              <div className="px-6 py-4 border-t border-secondary-200 bg-secondary-50 flex items-center justify-end gap-3">
-                <button type="button" onClick={onClose} disabled={createProductMutation.isPending} className="btn-secondary focus:outline-none">
-                  Cancel
-                </button>
-                <button type="submit" disabled={createProductMutation.isPending} className="btn-primary focus:outline-none">
-                  {createProductMutation.isPending ? (
-                    <span className="flex items-center gap-2">
-                      <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Creating...
-                    </span>
-                  ) : (
-                    'Create Product'
-                  )}
-                </button>
-              </div>
-            </form>
-          </motion.div>
+        {/* Footer */}
+        <div className="pt-6 border-t border-secondary-200 flex items-center justify-end gap-3">
+          <button type="button" onClick={onCancel} disabled={createProductMutation.isPending} className="btn-secondary focus:outline-none">
+            Cancel
+          </button>
+          <button type="submit" disabled={createProductMutation.isPending} className="btn-primary focus:outline-none">
+            {createProductMutation.isPending ? (
+              <span className="flex items-center gap-2">
+                <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Creating...
+              </span>
+            ) : (
+              'Create Product'
+            )}
+          </button>
         </div>
-      )}
-    </AnimatePresence>
+      </form>
+    </div>
   )
 }
 
-export default CreateProductModal
+export default CreateProductForm

@@ -1,12 +1,22 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
 import DashboardLayout from '../layouts/DashboardLayout'
 import Header from '../components/Header'
 import LocationMap from '../components/LocationMap'
-import { authAPI } from '../api/auth'
+import { authAPI, type BusinessHour } from '../api/auth'
 
 const Profile = () => {
   const [isEditing, setIsEditing] = useState(false)
+  const [isEditingHours, setIsEditingHours] = useState(false)
+  const [isEditingLocation, setIsEditingLocation] = useState(false)
+  const [editedHours, setEditedHours] = useState<BusinessHour[]>([])
+  const [location, setLocation] = useState<{ latitude: number | null; longitude: number | null; business_location: string | null }>({
+    latitude: null,
+    longitude: null,
+    business_location: null
+  })
+  const queryClient = useQueryClient()
 
   // Fetch wholesaler profile data
   const {
@@ -19,13 +29,138 @@ const Profile = () => {
     retry: false
   })
 
-  const [location, setLocation] = useState({
-    latitude: profile?.latitude ? parseFloat(profile.latitude) : null,
-    longitude: profile?.longitude ? parseFloat(profile.longitude) : null
+  // Mutation for updating business hours
+  const updateHoursMutation = useMutation({
+    mutationFn: authAPI.updateBusinessHours,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wholesalerProfile'] })
+      toast.success('Business hours updated successfully')
+      setIsEditingHours(false)
+    },
+    onError: (error: any) => {
+      // Parse server error response
+      const errorData = error?.response?.data
+
+      if (errorData?.errors?.business_hours) {
+        const businessHoursErrors = errorData.errors.business_hours
+        const errorMessages: string[] = []
+
+        businessHoursErrors.forEach((dayError: any, index: number) => {
+          if (dayError?.non_field_errors) {
+            const dayName = getDayName(index)
+            errorMessages.push(`${dayName}: ${dayError.non_field_errors.join(', ')}`)
+          }
+        })
+
+        if (errorMessages.length > 0) {
+          toast.error(errorMessages[0])
+        } else {
+          toast.error(errorData.message || 'Failed to update business hours')
+        }
+      } else {
+        toast.error('Failed to update business hours')
+      }
+    }
   })
 
-  const handleLocationChange = (lat: number, lng: number) => {
-    setLocation({ latitude: lat, longitude: lng })
+  // Mutation for updating location
+  const updateLocationMutation = useMutation({
+    mutationFn: authAPI.updateLocation,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wholesalerProfile'] })
+      toast.success('Location updated successfully')
+      setIsEditingLocation(false)
+    },
+    onError: () => {
+      toast.error('Failed to update location')
+    }
+  })
+
+  // Handle business hours edit toggle
+  const handleHoursEditToggle = () => {
+    if (!isEditingHours) {
+      // Initialize hours - ensure all 7 days exist
+      const existingHours = profile?.business_hours || []
+      const allDays: BusinessHour[] = []
+
+      for (let day = 0; day < 7; day++) {
+        const existing = existingHours.find(h => h.day_of_week === day)
+        if (existing) {
+          allDays.push({ ...existing })
+        } else {
+          // Create default entry for missing day
+          allDays.push({
+            day_of_week: day,
+            is_open: false,
+            open_time: null,
+            close_time: null
+          })
+        }
+      }
+
+      setEditedHours(allDays)
+      setIsEditingHours(true)
+    } else if (isEditingHours) {
+      // Save changes - convert time format to HH:MM and remove undefined fields
+      const hoursToSave = editedHours.map(hour => {
+        const entry: any = {
+          day_of_week: hour.day_of_week,
+          is_open: hour.is_open
+        }
+
+        // Only include time fields if day is open AND has valid times
+        if (hour.is_open) {
+          if (hour.open_time && hour.close_time) {
+            entry.open_time = hour.open_time.substring(0, 5)
+            entry.close_time = hour.close_time.substring(0, 5)
+          } else {
+            // If marked as open but no times set, provide defaults
+            entry.open_time = '08:00'
+            entry.close_time = '18:00'
+          }
+        }
+
+        return entry
+      })
+
+      console.log('Sending business hours:', JSON.stringify({ business_hours: hoursToSave }, null, 2))
+      updateHoursMutation.mutate(hoursToSave as BusinessHour[])
+    }
+  }
+
+  // Cancel editing hours
+  const handleCancelHoursEdit = () => {
+    setIsEditingHours(false)
+    setEditedHours([])
+  }
+
+  // Handle location edit toggle
+  const handleLocationEditToggle = () => {
+    if (!isEditingLocation) {
+      setIsEditingLocation(true)
+    } else if (isEditingLocation && location.latitude && location.longitude) {
+      // Save location changes - send lat/long with 6 decimal places and business_location
+      updateLocationMutation.mutate({
+        latitude: location.latitude.toFixed(6),
+        longitude: location.longitude.toFixed(6),
+        business_location: location.business_location || ''
+      })
+    }
+  }
+
+  // Cancel editing location
+  const handleCancelLocationEdit = () => {
+    setIsEditingLocation(false)
+    setLocation({ latitude: null, longitude: null, business_location: null })
+  }
+
+  // Handle profile edit toggle
+  const handleEditToggle = () => {
+    setIsEditing(!isEditing)
+  }
+
+  const handleLocationChange = (lat: number, lng: number, businessLocation?: string) => {
+    setLocation({ latitude: lat, longitude: lng, business_location: businessLocation || null })
   }
 
   if (isLoading) {
@@ -160,11 +295,32 @@ const Profile = () => {
     return 'US'
   }
 
+  const getDayName = (dayOfWeek: number) => {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+    return days[dayOfWeek] || 'Unknown'
+  }
+
+  const formatTime = (time: string | null) => {
+    if (!time) return '-'
+    // Convert 24h format (08:00:00) to 12h format (8:00 AM)
+    const [hours, minutes] = time.split(':')
+    const hour = parseInt(hours)
+    const ampm = hour >= 12 ? 'PM' : 'AM'
+    const hour12 = hour % 12 || 12
+    return `${hour12}:${minutes} ${ampm}`
+  }
+
+  const handleHourChange = (dayOfWeek: number, field: keyof BusinessHour, value: any) => {
+    setEditedHours(prev => prev.map(hour => (hour.day_of_week === dayOfWeek ? { ...hour, [field]: value } : hour)))
+  }
+
+  const displayHours = isEditingHours ? editedHours : profile?.business_hours || []
+
   return (
     <DashboardLayout>
       <div className="p-8">
-        <Header title="Profile" description="Manage your account and business information">
-          <button onClick={() => setIsEditing(!isEditing)} className="btn-primary focus:outline-none">
+        <Header title="Profile" description="Manage your business information">
+          <button onClick={handleEditToggle} className="btn-primary focus:outline-none">
             {isEditing ? (
               <>
                 <svg className="w-5 h-5 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -321,8 +477,128 @@ const Profile = () => {
               )}
             </div>
 
+            {/* Business Hours */}
+            <div className="card mt-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-secondary-900 flex items-center gap-2">
+                  <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  Business Hours
+                </h3>
+
+                <div className="flex items-center gap-2">
+                  {isEditingHours ? (
+                    <>
+                      <button onClick={handleCancelHoursEdit} className="text-sm text-secondary-600 hover:text-secondary-900 px-3 py-1 rounded-lg hover:bg-secondary-100 transition-colors focus:outline-none" disabled={updateHoursMutation.isPending}>
+                        Cancel
+                      </button>
+                      <button onClick={handleHoursEditToggle} className="text-sm bg-primary-600 hover:bg-primary-700 text-white px-4 py-1.5 rounded-lg transition-colors focus:outline-none flex items-center gap-1.5 disabled:opacity-50" disabled={updateHoursMutation.isPending}>
+                        {updateHoursMutation.isPending ? (
+                          <>
+                            <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            Saving...
+                          </>
+                        ) : (
+                          'Save'
+                        )}
+                      </button>
+                    </>
+                  ) : (
+                    <button onClick={handleHoursEditToggle} className="text-sm text-primary-600 hover:text-primary-700 px-3 py-1 rounded-lg hover:bg-primary-50 transition-colors focus:outline-none flex items-center gap-1.5">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      Edit
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {displayHours && displayHours.length > 0 ? (
+                  displayHours.map(hour => (
+                    <div key={hour.day_of_week} className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-secondary-50 transition-colors">
+                      <span className="text-sm font-medium text-secondary-700 w-24">{getDayName(hour.day_of_week)}</span>
+
+                      {isEditingHours ? (
+                        <div className="flex items-center gap-3">
+                          <label className="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" checked={hour.is_open} onChange={e => handleHourChange(hour.day_of_week, 'is_open', e.target.checked)} className="sr-only peer" />
+                            <div className="w-11 h-6 bg-secondary-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-secondary-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                          </label>
+
+                          {hour.is_open && (
+                            <div className="flex items-center gap-2">
+                              <input type="time" value={hour.open_time?.substring(0, 5) || '08:00'} onChange={e => handleHourChange(hour.day_of_week, 'open_time', e.target.value)} className="input text-sm py-1 px-2 w-28" />
+                              <span className="text-secondary-500">-</span>
+                              <input type="time" value={hour.close_time?.substring(0, 5) || '18:00'} onChange={e => handleHourChange(hour.day_of_week, 'close_time', e.target.value)} className="input text-sm py-1 px-2 w-28" />
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          {hour.is_open ? (
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-secondary-900 font-semibold">
+                                {formatTime(hour.open_time)} - {formatTime(hour.close_time)}
+                              </span>
+                              <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs font-medium rounded-full">Open</span>
+                            </div>
+                          ) : (
+                            <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs font-medium rounded-full">Closed</span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-secondary-500 text-center py-4">No business hours configured</p>
+                )}
+              </div>
+            </div>
+
             {/* Location Map */}
-            <LocationMap latitude={profile.latitude ? parseFloat(profile.latitude) : location.latitude} longitude={profile.longitude ? parseFloat(profile.longitude) : location.longitude} onLocationChange={handleLocationChange} isEditing={isEditing} />
+            <div className="card mt-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-secondary-900 flex items-center gap-2">
+                  <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  Business Location
+                </h3>
+
+                <div className="flex items-center gap-2">
+                  {isEditingLocation ? (
+                    <>
+                      <button onClick={handleCancelLocationEdit} className="text-sm text-secondary-600 hover:text-secondary-900 px-3 py-1 rounded-lg hover:bg-secondary-100 transition-colors focus:outline-none" disabled={updateLocationMutation.isPending}>
+                        Cancel
+                      </button>
+                      <button onClick={handleLocationEditToggle} className="text-sm bg-primary-600 hover:bg-primary-700 text-white px-4 py-1.5 rounded-lg transition-colors focus:outline-none flex items-center gap-1.5 disabled:opacity-50" disabled={updateLocationMutation.isPending || !location.latitude || !location.longitude}>
+                        {updateLocationMutation.isPending ? (
+                          <>
+                            <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            Saving...
+                          </>
+                        ) : (
+                          'Save'
+                        )}
+                      </button>
+                    </>
+                  ) : (
+                    <button onClick={handleLocationEditToggle} className="text-sm text-primary-600 hover:text-primary-700 px-3 py-1 rounded-lg hover:bg-primary-50 transition-colors focus:outline-none flex items-center gap-1.5">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      Edit
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <LocationMap latitude={location.latitude ?? (profile.latitude ? parseFloat(profile.latitude) : null)} longitude={location.longitude ?? (profile.longitude ? parseFloat(profile.longitude) : null)} onLocationChange={handleLocationChange} isEditing={isEditingLocation} />
+            </div>
           </div>
         </div>
       </div>

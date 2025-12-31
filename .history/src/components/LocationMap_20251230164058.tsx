@@ -1,0 +1,114 @@
+import { useEffect, useState } from 'react'
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+
+// Fix default marker icon issue with Leaflet in React
+delete (L.Icon.Default.prototype as any)._getIconUrl
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png'
+})
+
+interface LocationMapProps {
+  latitude: number | null
+  longitude: number | null
+  onLocationChange: (lat: number, lng: number) => void
+  isEditing: boolean
+}
+
+function LocationMarker({ onLocationChange, isEditing, onPlaceSelect }: { onLocationChange: (lat: number, lng: number) => void; isEditing: boolean; onPlaceSelect: (place: string) => void }) {
+  const [position, setPosition] = useState<L.LatLng | null>(null)
+
+  const map = useMapEvents({
+    async click(e) {
+      if (isEditing) {
+        setPosition(e.latlng)
+        onLocationChange(e.latlng.lat, e.latlng.lng)
+        
+        // Reverse geocoding to get place name
+        try {
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${e.latlng.lat}&lon=${e.latlng.lng}&zoom=18&addressdetails=1`
+          )
+          const data = await response.json()
+          const placeName = data.display_name || 'Unknown location'
+          onPlaceSelect(placeName)
+        } catch (error) {
+          console.error('Error fetching place name:', error)
+          onPlaceSelect('Location selected')
+        }
+      }
+    }
+  })
+
+  return position === null ? null : <Marker position={position} />
+}
+
+const LocationMap = ({ latitude, longitude, onLocationChange, isEditing }: LocationMapProps) => {
+  // Default to Dar es Salaam, Tanzania
+  const defaultCenter: [number, number] = [-6.7924, 39.2083]
+  const center: [number, number] = latitude && longitude ? [latitude, longitude] : defaultCenter
+  const [mapKey, setMapKey] = useState(0)
+  const [placeName, setPlaceName] = useState<string>('')
+
+  // Tanzania bounds (southwest, northeast corners)
+  const tanzaniaBounds: [[number, number], [number, number]] = [
+    [-11.745, 29.327], // Southwest
+    [-0.985, 40.444] // Northeast
+  ]
+
+  useEffect(() => {
+    // Force map re-render when editing state changes
+    setMapKey(prev => prev + 1)
+  }, [isEditing])
+
+  return (
+    <div className="card">
+      <h3 className="text-lg font-semibold text-secondary-900 mb-4 flex items-center gap-2">
+        <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        Business Location
+      </h3>
+
+      {isEditing && (
+        <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <p className="text-sm text-blue-800 flex items-center gap-2">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Click on the map to set your business location
+          </p>
+        </div>
+      )}
+
+      <div className="rounded-lg overflow-hidden border border-secondary-200" style={{ height: '400px' }}>
+        <MapContainer key={mapKey} center={center} zoom={13} minZoom={6} maxZoom={18} style={{ height: '100%', width: '100%' }} scrollWheelZoom={isEditing} maxBounds={tanzaniaBounds} maxBoundsViscosity={1.0}>
+          <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" lang="en" />
+          <LocationMarker onLocationChange={onLocationChange} isEditing={isEditing} />
+          {latitude && longitude && <Marker position={[latitude, longitude]} />}
+        </MapContainer>
+      </div>
+
+      {latitude && longitude && (
+        <div className="mt-3 p-3 bg-secondary-50 rounded-lg">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <span className="text-secondary-500 font-medium">Latitude:</span>
+              <p className="font-semibold text-secondary-900">{latitude.toFixed(6)}</p>
+            </div>
+            <div>
+              <span className="text-secondary-500 font-medium">Longitude:</span>
+              <p className="font-semibold text-secondary-900">{longitude.toFixed(6)}</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default LocationMap

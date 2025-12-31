@@ -8,6 +8,7 @@ import ToastProvider from './components/ToastProvider'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Products from './pages/Products'
+import ProductDetailsPage from './pages/ProductDetailsPage'
 import Orders from './pages/Orders'
 import Profile from './pages/Profile'
 import AccountSettings from './pages/AccountSettings'
@@ -32,6 +33,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <Products />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/products/:id"
+        element={
+          <ProtectedRoute>
+            <ProductDetailsPage />
           </ProtectedRoute>
         }
       />

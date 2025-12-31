@@ -50,6 +50,13 @@ export interface User {
   created_at?: string
 }
 
+export interface BusinessHour {
+  day_of_week: number
+  is_open: boolean
+  open_time: string | null
+  close_time: string | null
+}
+
 export interface WholesalerProfile {
   id: number
   user: User
@@ -64,6 +71,7 @@ export interface WholesalerProfile {
   is_verified: boolean
   rating: string
   total_orders: number
+  business_hours: BusinessHour[]
 }
 
 export const authAPI = {
@@ -119,6 +127,16 @@ export const authAPI = {
     const raw = response.data
     console.log('Wholesaler profile raw response:', raw)
     return (raw?.data ?? raw) as WholesalerProfile
+  },
+
+  // Update business hours
+  updateBusinessHours: async (businessHours: BusinessHour[]): Promise<void> => {
+    await api.patch('/auth/profile/wholesaler/hours/', { business_hours: businessHours })
+  },
+
+  // Update business location
+  updateLocation: async (data: { latitude: string; longitude: string; business_location: string }): Promise<void> => {
+    await api.patch('/auth/profile/wholesaler/location/', data)
   },
 
   // Refresh token
