@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -26,6 +26,7 @@ type ProductFormData = z.infer<typeof productSchema>
 const ProductDetailsPage = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [isEditing, setIsEditing] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -54,7 +55,8 @@ const ProductDetailsPage = () => {
   const {
     register,
     handleSubmit,
-    formState: { errors }
+    formState: { errors },
+    setError
   } = useForm<ProductFormData>({
     resolver: zodResolver(productSchema),
     values: productData
@@ -98,7 +100,26 @@ const ProductDetailsPage = () => {
     },
     onError: (err: any) => {
       console.error('Update error:', err)
-      const errorMessage = err.response?.data?.message || err.message || 'Failed to update product'
+
+      const errorData = err.response?.data
+
+      // Check if there are field-specific errors
+      if (errorData?.errors) {
+        const fieldErrors: string[] = []
+        Object.entries(errorData.errors).forEach(([field, error]: [string, any]) => {
+          const message = error.message || error.messages?.[0] || 'Invalid value'
+          fieldErrors.push(message)
+        })
+
+        // Show specific field errors in toast
+        if (fieldErrors.length > 0) {
+          toast.error(fieldErrors.join(', '))
+          return
+        }
+      }
+
+      // Fallback to generic error message
+      const errorMessage = errorData?.message || err.message || 'Failed to update product'
       toast.error(errorMessage)
     }
   })
@@ -107,11 +128,14 @@ const ProductDetailsPage = () => {
     mutationFn: () => productsAPI.delete(Number(id)),
     onSuccess: () => {
       toast.success('Product deleted successfully!')
+      setShowDeleteModal(false)
+      queryClient.invalidateQueries({ queryKey: ['products'] })
       navigate('/products')
     },
     onError: (err: any) => {
       const errorMessage = err.response?.data?.message || err.message || 'Failed to delete product'
       toast.error(errorMessage)
+      setShowDeleteModal(false)
     }
   })
 
@@ -128,7 +152,6 @@ const ProductDetailsPage = () => {
 
   const handleDelete = () => {
     deleteMutation.mutate()
-    setShowDeleteModal(false)
   }
 
   if (isLoading) {
@@ -315,7 +338,7 @@ const ProductDetailsPage = () => {
             {/* Product Info */}
             <div className={`card space-y-4 ${product.image_url ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
               <div>
-                <p className="text-secondary-600">{product.description}</p>
+                <p className="text-secondary-600 break-words whitespace-pre-wrap">{product.description}</p>
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-4">
@@ -378,7 +401,13 @@ const ProductDetailsPage = () => {
               <button onClick={() => setShowDeleteModal(false)} disabled={deleteMutation.isPending} className="flex-1 btn-secondary">
                 Cancel
               </button>
-              <button onClick={handleDelete} disabled={deleteMutation.isPending} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium">
+              <button onClick={handleDelete} disabled={deleteMutation.isPending} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                {deleteMutation.isPending && (
+                  <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                )}
                 {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
               </button>
             </div>

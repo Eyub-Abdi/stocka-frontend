@@ -33,7 +33,8 @@ const CreateProductForm = ({ onCancel, onSuccess }: CreateProductFormProps) => {
     register,
     handleSubmit,
     formState: { errors },
-    reset
+    reset,
+    setError
   } = useForm<ProductFormData>({
     resolver: zodResolver(productSchema),
     defaultValues: {
@@ -81,7 +82,26 @@ const CreateProductForm = ({ onCancel, onSuccess }: CreateProductFormProps) => {
       console.error('Product creation error:', err)
       console.error('Error response:', err.response)
       console.error('Error data:', err.response?.data)
-      const errorMessage = err.response?.data?.message || err.message || 'Failed to create product'
+
+      const errorData = err.response?.data
+
+      // Check if there are field-specific errors
+      if (errorData?.errors) {
+        const fieldErrors: string[] = []
+        Object.entries(errorData.errors).forEach(([field, error]: [string, any]) => {
+          const message = error.message || error.messages?.[0] || 'Invalid value'
+          fieldErrors.push(message)
+        })
+
+        // Show specific field errors in toast
+        if (fieldErrors.length > 0) {
+          toast.error(fieldErrors.join(', '))
+          return
+        }
+      }
+
+      // Fallback to generic error message
+      const errorMessage = errorData?.message || err.message || 'Failed to create product'
       toast.error(errorMessage)
     }
   })
