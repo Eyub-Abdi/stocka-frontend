@@ -10,6 +10,7 @@ import Dashboard from './pages/Dashboard'
 import Products from './pages/Products'
 import ProductDetailsPage from './pages/ProductDetailsPage'
 import Orders from './pages/Orders'
+import OrderDetailsPage from './pages/OrderDetailsPage'
 import Profile from './pages/Profile'
 import AccountSettings from './pages/AccountSettings'
 import './App.css'
@@ -49,6 +50,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <Orders />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/orders/:id"
+        element={
+          <ProtectedRoute>
+            <OrderDetailsPage />
           </ProtectedRoute>
         }
       />

@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
+import { useNavigate, useLocation } from 'react-router-dom'
 import DashboardLayout from '../layouts/DashboardLayout'
 import Header from '../components/Header'
 
@@ -90,6 +91,28 @@ const mockOrders = [
 
 const Orders = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('all')
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  // Restore previous status when returning from order details
+  useEffect(() => {
+    if (location.state?.selectedStatus) {
+      setSelectedStatus(location.state.selectedStatus)
+    }
+  }, [location.state])
+
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(n => n[0])
+      .join('')
+      .toUpperCase()
+  }
+
+  const getAvatarColor = (index: number) => {
+    const colors = ['bg-yellow-500', 'bg-green-500', 'bg-cyan-500', 'bg-blue-500', 'bg-purple-500']
+    return colors[index % colors.length]
+  }
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -183,119 +206,31 @@ const Orders = () => {
               <p className="text-secondary-600">No {selectedStatus !== 'all' ? selectedStatus : ''} orders found</p>
             </div>
           ) : (
-            filteredOrders.map(order => (
-              <div key={order.id} className="card hover:shadow-lg transition-shadow">
-                {/* Order Header */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 pb-4 border-b border-secondary-100">
-                  <div className="flex items-start gap-4 mb-3 md:mb-0">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white font-bold">
-                      {order.customer.name
-                        .split(' ')
-                        .map(n => n[0])
-                        .join('')}
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-secondary-900">{order.customer.name}</h3>
-                      <div className="flex flex-wrap items-center gap-3 text-sm text-secondary-600 mt-1">
-                        <span className="flex items-center gap-1">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                          </svg>
-                          {order.customer.email}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                          </svg>
-                          {order.customer.phone}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(order.status)}`}>{order.status.toUpperCase()}</span>
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getPaymentStatusColor(order.payment_status)}`}>{order.payment_status.toUpperCase()}</span>
-                  </div>
-                </div>
-
-                {/* Order Details */}
-                <div className="grid md:grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <p className="text-xs text-secondary-500 mb-2 font-medium">ORDER ITEMS</p>
-                    <div className="space-y-2">
-                      {order.items.map((item, idx) => (
-                        <div key={idx} className="flex justify-between items-start text-sm">
-                          <div className="flex-1">
-                            <p className="font-medium text-secondary-900">{item.name}</p>
-                            <p className="text-secondary-600 text-xs">
-                              {item.quantity} × TZS {formatPrice(item.price)} / {item.unit}
-                            </p>
-                          </div>
-                          <p className="font-semibold text-secondary-900">TZS {formatPrice(parseFloat(item.price) * item.quantity)}</p>
-                        </div>
-                      ))}
+            filteredOrders.map((order, index) => (
+              <div key={order.id} onClick={() => navigate(`/orders/${order.id}`, { state: { previousStatus: selectedStatus } })} className="relative pl-4 border-l-4 border-cyan-500 hover:bg-gray-50 transition-colors rounded-r-lg p-4 cursor-pointer bg-white shadow-md">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  {/* Left: Avatar and Info */}
+                  <div className="flex items-center gap-4 flex-1 min-w-0">
+                    <div className={`w-12 h-12 md:w-14 md:h-14 ${getAvatarColor(index)} rounded-full flex items-center justify-center text-white font-bold text-lg md:text-xl flex-shrink-0`}>{getInitials(order.customer.name)}</div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-semibold text-gray-900 truncate">{order.customer.name}</h4>
+                      <p className="text-xs md:text-sm text-gray-500 truncate">Order ID: {order.id}</p>
                     </div>
                   </div>
 
-                  <div>
-                    <p className="text-xs text-secondary-500 mb-2 font-medium">DELIVERY INFO</p>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex items-start gap-2">
-                        <svg className="w-4 h-4 text-secondary-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span className="text-secondary-700">{order.delivery_address}</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <svg className="w-4 h-4 text-secondary-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                        <span className="text-secondary-600 text-xs">{formatDate(order.created_at)}</span>
-                      </div>
-                      {order.notes && (
-                        <div className="flex items-start gap-2 bg-yellow-50 border border-yellow-200 rounded p-2 mt-2">
-                          <svg className="w-4 h-4 text-yellow-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
-                          </svg>
-                          <span className="text-yellow-800 text-xs">{order.notes}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Order Footer */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between pt-4 border-t border-secondary-100 gap-3">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-sm text-secondary-600">Order ID:</span>
-                    <span className="font-mono text-sm font-semibold text-secondary-900">{order.id}</span>
+                  {/* Middle: Product Details */}
+                  <div className="flex-1 md:text-center pl-16 md:pl-0">
+                    <p className="font-medium text-gray-900">
+                      {order.items[0].name}
+                      {order.items.length > 1 && ` +${order.items.length - 1} more`}
+                    </p>
+                    <p className="text-sm text-gray-500">{order.items.reduce((sum, item) => sum + item.quantity, 0)} items</p>
                   </div>
 
-                  <div className="flex items-center justify-between md:justify-end gap-4">
-                    <div className="text-right">
-                      <p className="text-xs text-secondary-500">Total Amount</p>
-                      <p className="text-2xl font-bold text-primary-600">TZS {formatPrice(order.total)}</p>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <button className="p-2 text-secondary-600 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors focus:outline-none" title="View Details">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                        </svg>
-                      </button>
-                      <button className="p-2 text-secondary-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors focus:outline-none" title="Edit Order">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                      </button>
-                      <button className="p-2 text-secondary-600 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors focus:outline-none" title="Print Invoice">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                        </svg>
-                      </button>
-                    </div>
+                  {/* Right: Price and Date */}
+                  <div className="md:text-right pl-16 md:pl-0">
+                    <p className="text-xl md:text-2xl font-bold text-green-600">TZS {formatPrice(order.total)}</p>
+                    <p className="text-sm text-gray-500">• {formatDate(order.created_at)}</p>
                   </div>
                 </div>
               </div>
